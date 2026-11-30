@@ -449,6 +449,12 @@ export class WebGlExecutor {
       } catch (e) {
         this.#warn(`op ${code}: ${e.message}`);
       }
+      // GLES failures usually set an error rather than throwing. Check only
+      // during explicit graphics diagnosis: getError can stall the GPU.
+      if (this.debug) {
+        const error = gl.getError();
+        if (error) this.#warn(`op ${Object.entries(O).find(([, value]) => value === code)?.[0] ?? code}: GL error 0x${error.toString(16)} args ${[...w.subarray(a, i + n)]}`);
+      }
       i += n;
     }
   }

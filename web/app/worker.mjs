@@ -362,6 +362,7 @@ function makeGlExecutor(c) {
     const exec = new WebGlExecutor(new OffscreenCanvas(c.width, c.height), (bitmap, width, height) => {
       post({ type: 'frame3d', bitmap, width, height, at: performance.timeOrigin + performance.now() }, [bitmap]);
     });
+    exec.debug = c.glDebug === true;
     return { exec };
   } catch (e) {
     return { why: String(e.message ?? e) };
