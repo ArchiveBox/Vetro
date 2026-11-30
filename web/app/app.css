@@ -1316,9 +1316,5 @@ html.embed, .embed body { margin:0; padding:0; width:100%; height:100%; overflow
 .embed #screen { display:block; width:100%; height:auto; max-height:100dvh; border:0; border-radius:0; outline:0; box-shadow:none; }
 .embed #progress-bar[hidden] { display:block!important; }
 .embed #screen-wrap { width:min(100vw,calc(100dvh * var(--screen-ratio, .450281))); }
-/* Android's window manager renders the portrait display centered in the
-   fixed GPU scanout. Crop that letterboxing without stretching the app;
-   pointer coordinates still use the full canvas rectangle. */
-.embed #screen-wrap { width:min(100vw,45.0281dvh); aspect-ratio:480/1066; overflow:hidden; }
-.embed #screen { width:calc(100% * var(--screen-ratio,1.6) / .450281); max-width:none; max-height:none; margin-left:calc((100% - 100% * var(--screen-ratio,1.6) / .450281) / 2); cursor:default; }
+.embed #screen { cursor:default; image-rendering:auto; }
 .embed #cursor { display:none!important; }

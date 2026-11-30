@@ -636,11 +636,20 @@ async function start(c) {
           // module's memory (ADR 0028).
           const reader = await store.openReader(snapKey);
           let readMs = 0;
+          let restoreProgressAt = 0;
+          post({type:'prebuilt', state:'restoring', loaded:0, total:reader.size});
           try {
             m.snapshotRestoreStream(reader.size, (view, at) => {
               const tr = performance.now();
               reader.readAt(view, at);
               readMs += performance.now() - tr;
+              // Count sequential snapshot bytes, not elapsed-time guesses.
+              // The header scanner jumps ahead; only the full header and RAM
+              // reads describe completed restoration work.
+              if (view.length > 12 && performance.now() - restoreProgressAt > 50) {
+                restoreProgressAt = performance.now();
+                post({type:'prebuilt', state:'restoring', loaded:at + view.length, total:reader.size});
+              }
             });
           } finally {
             reader.close();
@@ -1267,9 +1276,11 @@ function replayEnded(st) {
 
 /** The network gateway's client (ADR 0048), or null offline. */
 let gateway = null;
+let gatewayPort = null;
 
 function startGateway(c) {
-  if (c.gateway) gateway = new GatewayClient(c.gateway, { onData: () => wake?.() });
+  if (c.gateway) gateway = new GatewayClient(c.gateway, { onData: () => wake?.(), local: !!c.demo });
+  if (gatewayPort) gateway?.local?.attach(gatewayPort);
   goOnline();
   status(gateway ? `network: online through ${new URL(c.gateway).host}` : 'network: offline (sinkhole)');
 }
@@ -1636,6 +1647,12 @@ async function inspect(msg) {
 
 onmessage = (e) => {
   const msg = e.data;
+  if (msg.type === 'gateway-port' && e.ports[0]) {
+    // The page passes only its parent's explicitly transferred MessagePort.
+    gatewayPort = e.ports[0];
+    gateway?.local?.attach(gatewayPort);
+    return;
+  }
   if (msg.type === 'start') {
     if (running) return;
     start(msg.config).catch((err) => post({ type: 'error', text: err.stack ?? String(err) }));

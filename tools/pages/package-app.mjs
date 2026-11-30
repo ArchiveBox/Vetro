@@ -19,6 +19,9 @@ for (const [name, hash] of Object.entries({
 await mkdir(destination, { recursive: true });
 await cp(source, destination, { recursive: true });
 for (const directory of ['app', 'node']) await cp(`${root}/web/${directory}`, `${destination}/${directory}`, { recursive: true });
+await cp(`${root}/relay/src`, `${destination}/relay/src`, { recursive: true });
+const localRelay = `${destination}/node/local-relay.mjs`;
+await writeFile(localRelay, (await readFile(localRelay, 'utf8')).replaceAll('../../relay/src/', '../relay/src/'));
 for (const name of ['LICENSE.md', 'NOTICE']) await cp(`${root}/${name}`, `${destination}/${name}`);
 // Absolute upstream links keep the guide and support destinations working
 // when this app is embedded under another site's /live path.

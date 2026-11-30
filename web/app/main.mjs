@@ -159,6 +159,9 @@ function progress(text, fraction = undefined, kind = '') {
   if (fraction === null) bar.removeAttribute('value');
   else if (fraction !== undefined) bar.value = fraction;
   vetroState.progress = text;
+  // The host owns the first-paint overlay, so progress remains visible while
+  // this iframe and the engine load, including a restore from local storage.
+  if (q.get('embed') === '1') parent.postMessage({type:'vetro-progress', text, fraction, kind}, location.origin);
   // The screen's "starting" note must not outlive a failure.
   if (kind === 'error') $('screen-android').textContent = 'Vetro stopped: the line at the top of the page says why.';
 }
@@ -211,6 +214,11 @@ function placeCursor() {
 }
 new ResizeObserver(placeCursor).observe(screen);
 
+function showApp() {
+  document.documentElement.classList.add('app-ready');
+  if (q.get('embed') === '1') parent.postMessage({type:'vetro-ready'}, location.origin);
+}
+
 /** A frame of the accelerated path: an ImageBitmap drawn by WebGL2 in the Worker. */
 function onFrame3d(msg) {
   if (!vetroState.firstFrame) vetroState.firstFrame = performance.now() - startedAt;
@@ -224,7 +232,7 @@ function onFrame3d(msg) {
   }
   const t = performance.now();
   renderer.drawBitmap(msg.bitmap);
-  if (vetroState.boot?.mode === 'snapshot') document.documentElement.classList.add('app-ready');
+  if (vetroState.boot?.mode === 'snapshot') showApp();
   msg.bitmap.close();
   const now = performance.now();
   const g = (vetroState.gpu ??= { mode: 'webgl' });
@@ -257,7 +265,7 @@ function onFrame(msg) {
   }
   const t = performance.now();
   renderer.draw(msg.rect, msg.pixels);
-  if (vetroState.boot?.mode === 'snapshot') document.documentElement.classList.add('app-ready');
+  if (vetroState.boot?.mode === 'snapshot') showApp();
   const now = performance.now();
   const drawMs = now - t;
   perf.frames++;
@@ -649,6 +657,11 @@ async function loadCatalogPanel(manifestUrl, catalogUrl) {
   if (androidState.adb.state === 'ready') await refreshCatalog();
 }
 
+// Only the same-origin embedding page can connect the guest to another VM.
+addEventListener('message', ({source, origin, data, ports}) => {
+  if (source !== parent || origin !== location.origin || q.get('demo') !== '1') return;
+  if (data?.type === 'gateway-port' && ports[0] && worker) worker.postMessage(data, [ports[0]]);
+});
 let openedCatalogApp = false;
 async function refreshCatalog() {
   await catalog.refresh();
@@ -755,6 +768,9 @@ function onPrebuilt(msg) {
         (rate > 0 ? ` · ${etaText(msg.total - msg.loaded, rate)} remaining` : ''), msg.loaded / msg.total);
       break;
     }
+    case 'restoring':
+      progress(`Restoring · ${Math.round(msg.loaded / msg.total * 100)}%`, msg.loaded / msg.total);
+      break;
     case 'done':
       bar.value = 1;
       text.textContent = `Downloaded and verified: ${mibText(msg.size)} in ${(msg.ms / 1000).toFixed(0)} s${msg.retries ? ` (${msg.retries} retries)` : ''}. Restoring…`;
@@ -953,6 +969,7 @@ async function start() {
     // Internet through the network gateway (ADR 0048): on by default with no
     // choice; `?net=offline` keeps the sinkhole (analysis), `?gateway=URL`
     // uses another gateway (a local one: relay/src/node.mjs).
+    demo: q.get('demo') === '1',
     gateway: q.get('net') === 'offline' ? null : q.get('gateway') ? new URL(q.get('gateway'), location.href).href : DEFAULT_GATEWAY,
   };
   if (android) {
@@ -963,6 +980,10 @@ async function start() {
       config.android.profile = p.id;
       config.android.params = profileBootParams(p);
       config.android.setup = profileAdbCommands(p);
+      // A prepared portrait snapshot can have a different physical display
+      // from the original machine key. Keep its density after ADB reconnects.
+      const density = Number(q.get('density'));
+      if (Number.isInteger(density) && density >= 120 && density <= 640) config.android.setup.push(`wm density ${density}`);
       androidState.profile = { id: p.id, params: config.android.params, setup: config.android.setup, width: config.width, height: config.height, ramMiB: config.ramMiB };
     }
   }
@@ -1049,7 +1070,7 @@ async function start() {
         vetroState.boot = { mode: 'snapshot', ms: performance.now() - startedAt, steps: msg.steps, size: msg.size, times: msg.times, memory: msg.memory, prebuilt: !!msg.prebuilt };
         // GPU restoration emits its saved frame before this message. An idle
         // app may never redraw until touched, so reveal that frame now.
-        if (vetroState.firstFrame) document.documentElement.classList.add('app-ready');
+        if (vetroState.firstFrame) showApp();
         if (msg.progress) {
           androidState.phases = msg.progress.map((p) => ({ ...p, wallMs: undefined }));
           androidState.booted = { restored: true };
@@ -1123,6 +1144,7 @@ async function start() {
     progress(`Something went wrong: ${e.message}. Reload the page to try again.`, undefined, 'error');
   };
   worker.postMessage({ type: 'start', config });
+  if (config.demo) parent.postMessage({type:'vetro-gateway-ready'}, location.origin);
 }
 
 $('save').addEventListener('click', () => send({ type: 'save' }));

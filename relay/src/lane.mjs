@@ -12,7 +12,7 @@
 // traffic is logged except counters at the end.
 
 import { decode, encode, MAX_DATA, VERSION, WINDOW } from './protocol.mjs';
-import { addressBlocked, checkDestination, portAllowed } from './policy.mjs';
+import { checkDestination, portAllowed } from './policy.mjs';
 import { failAnswer, fitUdp, parseQuery, resolve4 } from './dns.mjs';
 
 /** Bytes asked to the ledger at a time. */
@@ -43,8 +43,9 @@ export class Lane {
    * - `ledger`: the session's (methods may be async);
    * - `lane`: index; `laneConns`: connections per lane; `limits`: shown in hello.
    */
-  constructor({ send, close, connect, resolver, ledger, lane = 0, laneConns = 32, limits = {}, platform = 'node', now = Date.now, log = (o) => console.log(JSON.stringify(o)), idleMs = IDLE_MS, maxLifeMs = LANE_MAX_MS, connectTimeoutMs = CONNECT_TIMEOUT_MS, tickMs = TICK_MS }) {
+  constructor({ send, close, connect, resolver, ledger, destinationPolicy = checkDestination, lane = 0, laneConns = 32, limits = {}, platform = 'node', now = Date.now, log = (o) => console.log(JSON.stringify(o)), idleMs = IDLE_MS, maxLifeMs = LANE_MAX_MS, connectTimeoutMs = CONNECT_TIMEOUT_MS, tickMs = TICK_MS }) {
     Object.assign(this, { sendRaw: send, closeRaw: close, connect, resolver, ledger, lane, laneConns, limits, platform, now, log, idleMs, maxLifeMs, connectTimeoutMs, tickMs });
+    this.destinationPolicy = destinationPolicy;
     this.conns = new Map();
     this.budget = 0;
     this.spendChain = Promise.resolve(true);
@@ -215,10 +216,10 @@ export class Lane {
       if (c.closed) return;
       if (!addrs.length) return fail('resolve');
       // Every address the name resolves to must be allowed.
-      if (addrs.some((a) => addressBlocked(a) !== null)) return fail('address');
+      if (addrs.some((a) => this.destinationPolicy(a, port) !== null)) return fail('address');
       ip = addrs[0];
     }
-    const why = checkDestination(ip, port);
+    const why = this.destinationPolicy(ip, port);
     if (why) return fail(why);
     const l = await this.ledger.openConn();
     if (c.closed) {

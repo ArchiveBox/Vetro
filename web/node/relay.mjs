@@ -24,6 +24,7 @@
  * while none is deployed: then the app stays offline (the sinkhole) unless
  * `?gateway=URL` is given.
  */
+import { LocalRelay } from './local-relay.mjs';
 export const DEFAULT_GATEWAY = null;
 
 export const VERSION = 1;
@@ -81,8 +82,9 @@ export class GatewayClient {
    * `origin` only outside a browser (Node tests), where nothing sends the
    * Origin header by itself.
    */
-  constructor(url, { WebSocketImpl = globalThis.WebSocket, fetchImpl = globalThis.fetch, now = () => Date.now(), onData = () => {}, origin = null } = {}) {
+  constructor(url, { WebSocketImpl = globalThis.WebSocket, fetchImpl = globalThis.fetch, now = () => Date.now(), onData = () => {}, origin = null, local = false } = {}) {
     this.#origin = origin;
+    this.local = local ? new LocalRelay(frame => this.#push(frame)) : null;
     this.#url = String(url).replace(/\/+$/, '');
     this.#WS = WebSocketImpl;
     // Called as a plain function: a browser's `fetch` invoked as a method of
@@ -117,6 +119,7 @@ export class GatewayClient {
    * snapshot restore or a replay (the machine then gets `down()`).
    */
   reset() {
+    this.local?.reset();
     for (const l of [...this.#lanes]) this.#closeLane(l, false);
     this.#conns.clear();
     this.#toMachine = [];
@@ -135,6 +138,7 @@ export class GatewayClient {
 
   #route(f) {
     if (this.#closed || f.length < 5) return;
+    if (this.local?.route(f)) return;
     const id = idOf(f);
     switch (f[0]) {
       case OP.CONNECT:
