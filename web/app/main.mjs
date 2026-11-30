@@ -218,6 +218,7 @@ function onFrame3d(msg) {
   if (msg.width !== fb.width || msg.height !== fb.height) {
     fb = { width: msg.width, height: msg.height };
     renderer.resize(fb.width, fb.height);
+    document.documentElement.style.setProperty('--screen-ratio', String(fb.width / fb.height));
     $('screen-wrap').style.maxWidth = fb.height > fb.width ? `calc(85vh * ${fb.width / fb.height})` : '';
     placeCursor();
   }
@@ -249,6 +250,7 @@ function onFrame(msg) {
   if (msg.width !== fb.width || msg.height !== fb.height) {
     fb = { width: msg.width, height: msg.height };
     renderer.resize(fb.width, fb.height);
+    document.documentElement.style.setProperty('--screen-ratio', String(fb.width / fb.height));
     // A portrait screen (device profiles, ADR 0035) fits the window's height.
     $('screen-wrap').style.maxWidth = fb.height > fb.width ? `calc(85vh * ${fb.width / fb.height})` : '';
     placeCursor();
@@ -696,6 +698,9 @@ async function installApk(bytes, name = 'app.apk') {
 window.vetroAndroid = {
   state: () => androidState,
   install: installApk,
+  // Use the existing display input when preparing portrait snapshots; the
+  // guest must lay out its app for the new display, not stretch old pixels.
+  resize: (width, height) => send({ type: 'resize', width, height }),
   shell: (cmd) => adbRequest('shell', { cmd }),
   devices: () => adbRequest('devices'),
 };
@@ -1042,6 +1047,9 @@ async function start() {
         break;
       case 'restored': {
         vetroState.boot = { mode: 'snapshot', ms: performance.now() - startedAt, steps: msg.steps, size: msg.size, times: msg.times, memory: msg.memory, prebuilt: !!msg.prebuilt };
+        // GPU restoration emits its saved frame before this message. An idle
+        // app may never redraw until touched, so reveal that frame now.
+        if (vetroState.firstFrame) document.documentElement.classList.add('app-ready');
         if (msg.progress) {
           androidState.phases = msg.progress.map((p) => ({ ...p, wallMs: undefined }));
           androidState.booted = { restored: true };

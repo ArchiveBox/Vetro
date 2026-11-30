@@ -224,6 +224,7 @@ const inputLog = [];
 let overlays = [];
 let store = null;
 let snapKey = null;
+let snapshotNamespace = null;
 /** The compiled vetro-wasm module (the saver Worker instantiates it too). */
 let wasmModule = null;
 /** The saver Worker (ADR 0046): a promise of it, or of null if there is none. */
@@ -461,7 +462,7 @@ function getSaver() {
       saver = Promise.resolve(null);
       ok(null);
     };
-    w.postMessage({ type: 'init', module: wasmModule, dir: 'vetro-snapshots' });
+    w.postMessage({ type: 'init', module: wasmModule, dir: 'vetro-snapshots', namespace: snapshotNamespace });
   });
   return saver;
 }
@@ -592,7 +593,12 @@ async function start(c) {
   let prebuilt = false;
   if (c.snapshot && c.opfs) {
     try {
-      store = await SnapshotStore.opfs();
+      // Different prepared apps may use the same Android machine key. Keep
+      // their personal saves separate so a new app image cannot restore an
+      // unrelated home-screen or landscape session from this origin.
+      snapshotNamespace = c.android?.prebuiltBase
+        ? (await sha256Hex(new TextEncoder().encode(c.android.prebuiltBase))).slice(0, 16) : null;
+      store = await SnapshotStore.opfs('vetro-snapshots', snapshotNamespace);
       const t1 = performance.now();
       const common = {
         format: m.snapshotVersion,

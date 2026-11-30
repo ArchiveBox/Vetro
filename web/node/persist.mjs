@@ -178,8 +178,10 @@ export class SnapshotStore {
   #mem;
 
   /** In OPFS (Worker), in directory `name`. */
-  static async opfs(name = 'vetro-snapshots') {
-    return new SnapshotStore(await opfsDir(name), null);
+  static async opfs(name = 'vetro-snapshots', namespace = null) {
+    let dir = await opfsDir(name);
+    if (namespace) dir = await dir.getDirectoryHandle(namespace, { create: true });
+    return new SnapshotStore(dir, null);
   }
 
   /** In memory (Node, tests). */
