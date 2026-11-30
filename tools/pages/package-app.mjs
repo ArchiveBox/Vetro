@@ -2,10 +2,12 @@
 import { cp, mkdir, readFile, writeFile } from 'node:fs/promises';
 import { createHash } from 'node:crypto';
 import { resolve } from 'node:path';
+import { execFileSync } from 'node:child_process';
+import { gzipSync } from 'node:zlib';
 
 const root = resolve(import.meta.dirname, '../..');
-const [source, destination] = process.argv.slice(2).map(p => resolve(p));
-if (!source || !destination) throw new Error('Usage: package-app.mjs UPSTREAM_PAGES OUTPUT');
+const [source, destination, engine] = process.argv.slice(2).map(p => resolve(p));
+if (!source || !destination) throw new Error('Usage: package-app.mjs UPSTREAM_PAGES OUTPUT [ENGINE_BUILD]');
 // Keep the engine paired with the upstream snapshot and its matching GPL
 // sources. Changing a WASM build can invalidate the saved Android machine.
 // These are the artifacts of upstream commit ad002823, CI run 46402579079.
@@ -18,6 +20,18 @@ for (const [name, hash] of Object.entries({
 }
 await mkdir(destination, { recursive: true });
 await cp(source, destination, { recursive: true });
+if (engine) {
+  // An explicitly rebuilt engine carries its matching source revision. Keep
+  // the verified upstream kernel/BusyBox artifacts and their GPL sources.
+  for (const name of ['vetro_wasm.wasm', 'vetro_wasm_threads.wasm']) {
+    const bytes = await readFile(`${engine}/${name}`);
+    if (!WebAssembly.validate(bytes)) throw new Error(`Invalid engine: ${name}`);
+    await writeFile(`${destination}/wasm/${name}`, bytes);
+  }
+  const revision = execFileSync('git', ['rev-parse', 'HEAD'], {cwd:root, encoding:'utf8'}).trim();
+  const sources = execFileSync('git', ['archive', '--format=tar', revision], {cwd:root, maxBuffer:256 << 20});
+  await writeFile(`${destination}/sources/vetro-${revision}.tar.gz`, gzipSync(sources));
+}
 for (const directory of ['app', 'node']) await cp(`${root}/web/${directory}`, `${destination}/${directory}`, { recursive: true });
 await cp(`${root}/relay/src`, `${destination}/relay/src`, { recursive: true });
 const localRelay = `${destination}/node/local-relay.mjs`;

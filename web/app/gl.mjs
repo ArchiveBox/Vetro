@@ -114,7 +114,7 @@ export class WebGlExecutor {
 
   #warn(what) {
     this.stats.errors++;
-    if (this.log.length < 200) this.log.push(what);
+    if (this.log.length < 200 && !this.log.includes(what)) this.log.push(what);
   }
 
   #obj(id) { return id ? this.objs[id] ?? null : null; }
