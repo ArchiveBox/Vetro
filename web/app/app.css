@@ -1299,3 +1299,19 @@ button.quiet,
 /* Android uses touch input. Keep the host pointer when noVNC sets an empty guest cursor inline. */
 #local-display canvas { cursor: default !important; }
 body[data-mode='local'] #screen-wrap { display: block; width: min(960px, 100%); }
+
+/* The embedded app fills its viewport; diagnostics stay available in the
+   ordinary Vetro page without taking space away from the guest here. */
+html.embed, .embed body { margin:0; padding:0; width:100%; height:100%; overflow:hidden; background:#fff9fb; }
+.embed body > :not(header):not(#machine) { display:none!important; }
+.embed header { position:fixed; inset:0; z-index:20; margin:0; padding:24px; border:0; border-radius:0; background:#fff9fb; display:flex; align-items:center; justify-content:center; box-shadow:none; }
+.embed header > :not(#progress-line) { display:none!important; }
+.embed #progress-line { display:flex; flex-direction:column; width:min(420px,90vw); gap:14px; color:#655d65; font:14px/1.5 system-ui,sans-serif; text-align:center; }
+.embed #progress-bar { display:block; width:100%; height:5px; accent-color:#9b2854; }
+.embed.app-ready header { display:none; }
+.embed #machine { display:flex!important; align-items:center; justify-content:center; width:100vw; height:100dvh; padding:0; margin:0; gap:0; }
+.embed #machine > :not(#screen-box), .embed #screen-box > :not(#screen-wrap), .embed #screen-wrap > :not(#screen):not(#cursor) { display:none!important; }
+.embed #screen-box { display:contents; }
+.embed #screen-wrap { display:block; width:min(100vw,160dvh); max-width:none!important; margin:0; padding:0; border:0; border-radius:0; background:transparent; box-shadow:none; }
+.embed #screen { display:block; width:100%; height:auto; max-height:100dvh; border:0; border-radius:0; outline:0; box-shadow:none; }
+.embed #progress-bar[hidden] { display:block!important; }

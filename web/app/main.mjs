@@ -151,6 +151,7 @@ const setStatus = (t) => {
  * bar, undefined for no bar; `kind` 'error' colours it.
  */
 function progress(text, fraction = undefined, kind = '') {
+  if (kind === 'error') document.documentElement.classList.remove('app-ready');
   const bar = $('progress-bar');
   $('progress-text').textContent = text;
   $('progress-line').dataset.kind = kind;
@@ -222,6 +223,7 @@ function onFrame3d(msg) {
   }
   const t = performance.now();
   renderer.drawBitmap(msg.bitmap);
+  if (vetroState.boot?.mode === 'snapshot') document.documentElement.classList.add('app-ready');
   msg.bitmap.close();
   const now = performance.now();
   const g = (vetroState.gpu ??= { mode: 'webgl' });
@@ -253,6 +255,7 @@ function onFrame(msg) {
   }
   const t = performance.now();
   renderer.draw(msg.rect, msg.pixels);
+  if (vetroState.boot?.mode === 'snapshot') document.documentElement.classList.add('app-ready');
   const now = performance.now();
   const drawMs = now - t;
   perf.frames++;
@@ -655,6 +658,9 @@ async function refreshCatalog() {
   try {
     const entry = catalog.entries.get(id);
     if (!entry) throw new Error(`App unavailable: ${id}`);
+    // Embedded sessions resume the foreground activity from their prepared
+    // snapshot. Reopening it would interrupt the visitor after ADB connects.
+    if (q.get('embed') === '1' && vetroState.boot?.mode === 'snapshot' && catalog.states.get(id)?.phase === 'installed') return;
     if (catalog.states.get(id)?.phase !== 'installed') {
       progress(`Installing ${entry.name}…`, null);
       const state = await catalog.install(id);
@@ -740,8 +746,8 @@ function onPrebuilt(msg) {
       const rate = (msg.loaded - msg.resumedFrom) / Math.max(msg.ms, 1) * 1000;
       text.textContent = `${mibText(msg.loaded)} of ${mibText(msg.total)} · ${(rate / 1e6).toFixed(1)} MB/s` +
         (rate > 0 ? ` · about ${etaText(msg.total - msg.loaded, rate)} left` : '') + (msg.resumedFrom ? ` · resumed at ${mibText(msg.resumedFrom)}` : '');
-      progress(`Downloading the phone: ${mibText(msg.loaded)} of ${mibText(msg.total)}` +
-        (rate > 0 ? `, about ${etaText(msg.total - msg.loaded, rate)} left` : '') + ' (only this once)', msg.loaded / msg.total);
+      progress(`${mibText(msg.loaded)} / ${mibText(msg.total)} · ${(rate / 1e6).toFixed(1)} MB/s` +
+        (rate > 0 ? ` · ${etaText(msg.total - msg.loaded, rate)} remaining` : ''), msg.loaded / msg.total);
       break;
     }
     case 'done':
@@ -931,6 +937,7 @@ async function start() {
     realtime: el.realtime.checked,
     opfs: el.opfs.checked,
     snapshot: el.snapshot.checked,
+    snapshotLevel: q.get('level') === 'small' ? 'small' : 'fast',
     persist: el.persist.checked,
     android: android ? { manifest: new URL(el.manifestUrl.value.trim() || DEFAULT_MANIFEST, location.href).href, prebuilt: !el.coldBoot.checked,
       graphics: el.fullGraphics.checked ? 'full' : 'light',

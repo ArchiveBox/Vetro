@@ -424,6 +424,9 @@ async function resumeCores() {
 async function saveSnapshot(why) {
   await pauseCores();
   try {
+    // Published snapshots favor download size; personal autosaves favor
+    // latency. The engine already supports both compression levels.
+    m.snapshotLevel = cfg.snapshotLevel ?? 'fast';
     if (!(await saveSnapshotBackground(why))) await saveSnapshotNow(why);
   } finally {
     await resumeCores();
