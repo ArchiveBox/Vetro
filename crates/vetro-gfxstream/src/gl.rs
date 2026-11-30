@@ -10,8 +10,10 @@ use crate::exec::{Code, GlExecutor, Kind, Ops, fw};
 use crate::formats::{self, Tex};
 use crate::glsl;
 use crate::state::{self, GlState};
-use crate::tables::{GLES2, GLES2_BASE, RC, RC_BASE, gles2 as g, rc};
+use crate::tables::{GLES1, GLES1_BASE, GLES2, GLES2_BASE, RC, RC_BASE, gles2 as g, rc};
 use crate::wire::{self, Arg, Args, Reply};
+
+pub mod es1;
 
 /// Guest names of one namespace → host ids.
 #[derive(Clone, Debug, Default)]
@@ -83,6 +85,9 @@ pub struct ProgramObj {
     pub id: u32,
     /// Attached shaders (guest names).
     pub shaders: Vec<u32>,
+    /// The last linked executable outlives detached/deleted shader objects.
+    /// Retain its sources so a snapshot can rebuild it on another GPU context.
+    pub linked_shaders: Vec<(u32, String)>,
     /// glBindAttribLocation before link.
     pub binds: BTreeMap<String, u32>,
     pub linked: bool,
@@ -243,6 +248,9 @@ pub struct Ctx {
     pub fb_ops: BTreeMap<(u32, u32), (Code, Vec<u32>)>,
     /// Vertex attributes of each host vertex array, for snapshots.
     pub vao_attribs: BTreeMap<u32, [AttribPtr; state::ATTRIBS]>,
+    /// The fixed-function state of an OpenGL ES 1 context (its first ES1
+    /// call creates it).
+    pub es1: Option<Box<es1::Es1>>,
 }
 
 #[derive(Clone, Debug)]
@@ -942,6 +950,7 @@ impl Gl {
                 attachments: BTreeMap::new(),
                 fb_ops: BTreeMap::new(),
                 vao_attribs: BTreeMap::new(),
+                es1: None,
             },
         );
         h
@@ -1227,6 +1236,12 @@ impl Gl {
             }
         }
         let binds = p.binds.clone();
+        let linked_shaders = p
+            .shaders
+            .iter()
+            .filter_map(|name| share.shaders.get(name))
+            .map(|shader| (shader.ty, shader.source.clone()))
+            .collect();
         let pid = p.id;
         // Uniforms: vertex first, then fragment ones not already seen.
         let mut uniforms: Vec<UniformLoc> = Vec::new();
@@ -1289,6 +1304,7 @@ impl Gl {
         let blocks: Vec<glsl::Block> = vs.blocks.iter().chain(&fs.blocks).cloned().collect();
         if let Some(p) = self.program_mut(t, name) {
             p.linked = true;
+            p.linked_shaders = linked_shaders;
             p.uniforms = uniforms;
             p.attribs = attribs;
             p.blocks = blocks;
@@ -3073,15 +3089,18 @@ impl Gl {
             }
             let packet = &buf[used..used + len];
             used += len;
+            // 0: renderControl, 1: GLES1, 2: GLES2/3.
             let table = if (RC_BASE..RC_BASE + RC.len() as u32).contains(&op) {
-                Some((&RC[(op - RC_BASE) as usize], true))
+                Some((&RC[(op - RC_BASE) as usize], 0))
             } else if (GLES2_BASE..GLES2_BASE + GLES2.len() as u32).contains(&op) {
-                Some((&GLES2[(op - GLES2_BASE) as usize], false))
+                Some((&GLES2[(op - GLES2_BASE) as usize], 2))
+            } else if (GLES1_BASE..GLES1_BASE + GLES1.len() as u32).contains(&op) {
+                Some((&GLES1[(op - GLES1_BASE) as usize], 1))
             } else {
                 None
             };
-            let Some((spec, is_rc)) = table else {
-                // GLES1 (1024..2047) or unknown: skipped by length.
+            let Some((spec, api)) = table else {
+                // Unknown: skipped by length.
                 self.stats.unhandled += 1;
                 self.warn(format!("unknown opcode {op}"));
                 continue;
@@ -3092,10 +3111,10 @@ impl Gl {
             }
             let a = Args(&args);
             let mut r = Reply::new(spec, &args);
-            if is_rc {
-                self.rc(t, op, &a, &mut r);
-            } else {
-                self.gles(t, op, &a, &mut r);
+            match api {
+                0 => self.rc(t, op, &a, &mut r),
+                1 => self.gles1(t, op, &a, &mut r),
+                _ => self.gles(t, op, &a, &mut r),
             }
             if self.trace {
                 self.trace_line(format!("ctx {} gl ctx {:#x}: {} ({len} bytes)", t.id, t.ctx, spec.name));
