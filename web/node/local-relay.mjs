@@ -18,7 +18,10 @@ export class LocalRelay {
     this.port = port;
     port.onmessage = ({data}) => {
       if (!(data instanceof Uint8Array || data instanceof ArrayBuffer)) return;
-      this.onData(new Uint8Array(data));
+      const frame = new Uint8Array(data);
+      const message = decode(frame);
+      if (message?.type === 'refused' || message?.type === 'close') this.connections.delete(message.id);
+      this.onData(frame);
     };
     for (const frame of this.pending.splice(0)) port.postMessage(frame);
   }
