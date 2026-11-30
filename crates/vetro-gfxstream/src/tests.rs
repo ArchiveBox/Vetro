@@ -627,4 +627,3 @@ fn a_version_2_snapshot_still_restores() {
     assert!(o.iter().any(|(c, _)| *c == Code::DrawArrays), "the guest draws again");
     assert!(gu.gfx.gl.log.is_empty(), "{:?}", gu.gfx.gl.log);
 }
-
