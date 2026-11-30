@@ -363,6 +363,7 @@ function makeGlExecutor(c) {
       post({ type: 'frame3d', bitmap, width, height, at: performance.timeOrigin + performance.now() }, [bitmap]);
     });
     exec.debug = c.glDebug === true;
+    if (c.glRecord) exec.recording = [];
     return { exec };
   } catch (e) {
     return { why: String(e.message ?? e) };
@@ -1608,6 +1609,10 @@ const enc = new TextEncoder();
 /** The page's reads: detail, exports, registers, memory, timeline window. */
 async function inspect(msg) {
   switch (msg.op) {
+    case 'gl-recording': {
+      if (!glExec?.recording) throw new Error('Graphics recording is not enabled');
+      return {result:{blob:new Blob(glExec.recording), truncated:!!glExec.recordingTruncated}};
+    }
     case 'request':
       return { result: m.inspectRequest(msg.index) };
     case 'har': {

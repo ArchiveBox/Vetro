@@ -96,11 +96,19 @@ run(async () => {
       const canvas = new OffscreenCanvas(64, 64);
       let frames = 0;
       const exec = new WebGlExecutor(canvas, (b) => { frames++; b.close(); });
+      exec.recording = [];
       const renderer = exec.gl.getParameter(exec.gl.RENDERER);
       const bytes = new Uint8Array(await (await fetch('/data/scene.bin')).arrayBuffer());
       const expected = new Uint8Array(await (await fetch('/data/scene-expected.rgba')).arrayBuffer());
       let last = null;
       const batches = replayRecording(exec, bytes, { onBatch: (o) => { if (o.length) last = o.slice(); } });
+      // Browser captures use the native Recorder format, including readbacks.
+      // Replaying them must preserve pixels without the original guest VM.
+      const captured = new Uint8Array(await new Blob(exec.recording).arrayBuffer());
+      const replay = new WebGlExecutor(new OffscreenCanvas(64, 64), (b) => b.close());
+      let capturedOut = null;
+      replayRecording(replay, captured, { onBatch: (o) => { if (o.length) capturedOut = o.slice(); } });
+      if (replay.log.length || !capturedOut || last.some((v, i) => v !== capturedOut[i])) throw new Error('graphics recording replay differs');
       let bad = 0, first = null;
       for (let i = 0; i < expected.length; i++) {
         if (Math.abs(expected[i] - (last?.[i] ?? -99)) > 2) {

@@ -550,6 +550,7 @@ export class AnalysisPanels {
       state: () => this.state,
       detail: () => this.net.detail,
       select: (i) => this.net.select(i),
+      glRecording: () => this.call('gl-recording'),
     };
   }
 

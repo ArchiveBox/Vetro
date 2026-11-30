@@ -941,6 +941,7 @@ async function start() {
     // ADR 0038 (experimental): JIT modules compiled in a nested Worker.
     jitBackground: q.get('jitbg') === '1',
     glDebug: q.get('gldebug') === '1',
+    glRecord: q.get('glrecord') === '1',
     // Measurements (tools/aosp/live-path.mjs --jit-profile): the JIT's
     // instruction classes and FP states in the stats (`stats.jitProfile`).
     jitProfile: q.get('jitprofile') === '1',

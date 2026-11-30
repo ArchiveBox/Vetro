@@ -457,6 +457,23 @@ export class WebGlExecutor {
       }
       i += n;
     }
+    if (this.recording) {
+      // Match the native Recorder format so browser failures can be replayed
+      // by the existing GPU test, without emulating Android again each time.
+      const length = 12 + w.byteLength + blob.byteLength + out.byteLength;
+      if (!this.recordingTruncated && (this.recordedBytes ?? 0) + length <= 512 * 1024 * 1024) {
+        const batch = new Uint8Array(length);
+        const header = new DataView(batch.buffer);
+        [w.length, blob.byteLength, out.byteLength].forEach((n, i) => header.setUint32(i * 4, n, true));
+        batch.set(new Uint8Array(w.buffer, w.byteOffset, w.byteLength), 12);
+        batch.set(blob, 12 + w.byteLength);
+        batch.set(out, 12 + w.byteLength + blob.byteLength);
+        this.recording.push(batch);
+        this.recordedBytes = (this.recordedBytes ?? 0) + length;
+      } else {
+        this.recordingTruncated = true;
+      }
+    }
   }
 
   /** Deletes every object and resets the context (before a snapshot restore). */
