@@ -640,7 +640,33 @@ async function loadCatalogPanel(manifestUrl, catalogUrl) {
     if (r.ok) version = (await r.json()).version ?? null;
   } catch {}
   await catalog.load(catalogUrl, version);
-  if (androidState.adb.state === 'ready') await catalog.refresh();
+  if (!catalog.loaded && q.has('app')) progress(catalog.error || 'App catalog unavailable', undefined, 'error');
+  if (androidState.adb.state === 'ready') await refreshCatalog();
+}
+
+let openedCatalogApp = false;
+async function refreshCatalog() {
+  await catalog.refresh();
+  const id = q.get('app');
+  if (!id || !catalog.loaded || openedCatalogApp) return;
+  // Catalog loading and ADB readiness can finish in either order. Claim the
+  // launch before awaiting installation so both events cannot install twice.
+  openedCatalogApp = true;
+  try {
+    const entry = catalog.entries.get(id);
+    if (!entry) throw new Error(`App unavailable: ${id}`);
+    if (catalog.states.get(id)?.phase !== 'installed') {
+      progress(`Installing ${entry.name}…`, null);
+      const state = await catalog.install(id);
+      if (state.phase !== 'installed') throw new Error(state.error || `Installation failed: ${entry.name}`);
+    }
+    progress(`Opening ${entry.name}…`, null);
+    await catalog.open(id);
+    progress(`${entry.name} is ready`);
+    screen.focus();
+  } catch (e) {
+    progress(e.message, undefined, 'error');
+  }
 }
 
 async function installApk(bytes, name = 'app.apk') {
@@ -760,7 +786,7 @@ function onAndroidMessage(msg) {
       const wasReady = androidState.adb.state === 'ready';
       androidState.adb = { state: msg.state, devices: msg.devices, error: msg.error };
       // Installed apps are read again whenever adb (re)connects (also after a restore).
-      if (msg.state === 'ready' && !wasReady) catalog.refresh();
+      if (msg.state === 'ready' && !wasReady) refreshCatalog();
       const d = msg.devices?.[0];
       $('adb-status').textContent = msg.state === 'ready' ? `connected: ${d?.serial ?? '?'} (${d?.model ?? ''}, ${msg.banner?.props?.['ro.product.name'] ?? ''})`
         : msg.state === 'connecting' ? 'connecting to adbd…' : `waiting for adbd${msg.error ? ` (${msg.error})` : ''}`;
@@ -860,6 +886,7 @@ function gpuMode() {
 }
 
 async function start() {
+  openedCatalogApp = false;
   const el = form.elements;
   const android = osValue() === 'android';
   // The profile fills screen and RAM: wait for the starters (autostart).
@@ -937,6 +964,9 @@ async function start() {
   // Android without a gateway is offline (the sinkhole): one line says how to
   // get internet (Vetro Connect, ADR 0050), unless offline was asked for.
   $('net-hint').hidden = !(android && !config.gateway && q.get('net') !== 'offline');
+  // A hosted relay already provides connectivity; the local Connect setup
+  // is useful only when the page has no gateway.
+  $('connect-guide').hidden = Boolean(config.gateway);
   $('android-dev').hidden = !android;
   $('screen-demo').hidden = android;
   $('screen-linux').hidden = android;

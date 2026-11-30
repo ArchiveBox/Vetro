@@ -81,7 +81,7 @@ export class CatalogPanel {
       this.#render(e.id);
     }
     this.#el.advancedBox.hidden = !fits.some((e) => e.advanced);
-    this.#el.note.textContent = `Downloaded from Vetro's mirror and checked (SHA-256) before installing; installed apps are kept on this phone.` +
+    this.#el.note.textContent = `Apps are checked before installation and saved on this phone.` +
       (this.hidden.length ? ` ${this.hidden.length} app(s) need a newer image.` : '');
     this.#el.box.hidden = false;
     this.loaded = true;
