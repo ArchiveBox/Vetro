@@ -17,6 +17,18 @@ export class LocalRelay {
     this.port?.close();
     this.port = port;
     port.onmessage = ({data}) => {
+      if (typeof data === 'string') {
+        let message;
+        try { message = JSON.parse(data); } catch { return; }
+        if (message?.type === 'bye') {
+          // MessagePorts remain open when a lane expires. Close the guest's
+          // old sockets and renew the lane, just as the WebSocket client does,
+          // or every later connect disappears into the closed lane forever.
+          for (const id of this.connections) this.onData(encode.close(id, true, true));
+          this.reset();
+        }
+        return;
+      }
       if (!(data instanceof Uint8Array || data instanceof ArrayBuffer)) return;
       const frame = new Uint8Array(data);
       const message = decode(frame);

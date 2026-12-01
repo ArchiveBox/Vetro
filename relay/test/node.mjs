@@ -14,6 +14,10 @@ import { startGateway, nodeSocket } from '../src/node.mjs';
 import { decode, encode, MAX_DATA, WINDOW } from '../src/protocol.mjs';
 import { buildQuery, parseQuery } from '../src/dns.mjs';
 import { GatewayClient } from '../../web/node/relay.mjs';
+import { LocalRelay, LOCAL_IP } from '../../web/node/local-relay.mjs';
+import { Lane } from '../src/lane.mjs';
+import { Ledger } from '../src/ledger.mjs';
+import { MessageChannel } from 'node:worker_threads';
 
 const ORIGIN = 'http://127.0.0.1:8080';
 const tick = () => new Promise((ok) => setTimeout(ok, 5));
@@ -54,6 +58,46 @@ after(async () => {
   await gw.close();
   echo.close();
   hello.close();
+});
+
+test('MessagePort relay renews an expired lane and closes its old guest sockets', async () => {
+  const { port1, port2 } = new MessageChannel();
+  const received = [];
+  const local = new LocalRelay(frame => received.push(decode(frame)));
+  let lane;
+  let generations = 0;
+  function start() {
+    const ledger = new Ledger();
+    ledger.openLane(0);
+    lane = new Lane({
+      ledger, maxLifeMs: 250, tickMs: 10,
+      destinationPolicy: (host, port) => host === LOCAL_IP && port === 80 ? null : 'address',
+      send: data => port2.postMessage(data), close: () => {}, log: () => {},
+      connect: () => nodeSocket({ hostname: '127.0.0.1', port: echo.address().port }),
+    });
+    generations++;
+    lane.start();
+  }
+  port2.onmessage = ({ data }) => data?.type === 'reset' ? start() : lane.onMessage(data);
+  local.attach(port1);
+  start();
+  try {
+    assert.equal(local.route(encode.connect(401, LOCAL_IP, 80)), true);
+    await until(() => received.some(f => f.type === 'connected' && f.id === 401), 'first local socket');
+    // Expire through the real timer, not a substituted clock or a synthetic bye.
+    await until(() => generations > 1, 'lane renewal');
+    assert.ok(received.some(f => f.type === 'close' && f.id === 401 && f.reset));
+    assert.equal(local.connections.size, 0);
+    local.route(encode.connect(402, LOCAL_IP, 80));
+    await until(() => received.some(f => f.type === 'connected' && f.id === 402), 'socket after renewal');
+    const payload = new TextEncoder().encode('still connected after expiry');
+    local.route(encode.data(402, payload, false));
+    await until(() => received.some(f => f.type === 'data' && f.id === 402), 'echo after renewal');
+    assert.deepEqual(received.find(f => f.type === 'data' && f.id === 402).data, payload);
+  } finally {
+    lane.end('test complete', false);
+    port1.close(); port2.close();
+  }
 });
 
 /** The machine's side, played by the test: frames out, frames in. */
