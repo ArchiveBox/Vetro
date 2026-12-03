@@ -23,7 +23,7 @@ env:
 jobs:
   differential:
     if: github.event_name != 'push' && github.event.schedule != '0 4 * * 0'
-    runs-on: ubuntu-24.04
+    runs-on: ubuntu-26.04
     steps:
       - uses: actions/checkout@v4
       - run: rustup show active-toolchain || rustup toolchain install
@@ -49,7 +49,7 @@ jobs:
   # --profile=light, upload-snapshot.sh).
   android:
     if: github.event.schedule != '0 4 * * 0'
-    runs-on: ubuntu-24.04
+    runs-on: ubuntu-26.04
     timeout-minutes: 120
     steps:
       - uses: actions/checkout@v4
@@ -107,7 +107,7 @@ jobs:
   # gateway users run: the system's Python, no dependencies.
   android-online:
     if: github.event.schedule != '0 4 * * 0'
-    runs-on: ubuntu-24.04
+    runs-on: ubuntu-26.04
     strategy:
       fail-fast: false
       matrix:
@@ -162,7 +162,7 @@ jobs:
   # Measurements only: slow is not red, a path that does not finish is.
   live-path:
     if: github.event.schedule != '0 4 * * 0'
-    runs-on: ubuntu-24.04
+    runs-on: ubuntu-26.04
     timeout-minutes: 150
     # One job per variant of the app's address (measurement knobs such as
     # &jitthreshold=256): an experiment is a branch android-run/<name> whose
@@ -216,7 +216,7 @@ jobs:
   # weekly (Sundays) and by hand, not every night.
   android-cold:
     if: github.event.schedule == '0 4 * * 0' || inputs.cold
-    runs-on: ubuntu-24.04
+    runs-on: ubuntu-26.04
     timeout-minutes: 350
     steps:
       - uses: actions/checkout@v4

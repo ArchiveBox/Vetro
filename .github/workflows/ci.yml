@@ -20,7 +20,7 @@ jobs:
   # previous commit (push) or the base (PR). Everything runs anyway at night, by hand,
   # on a push that creates the branch, or with "[ci full]" in the commit message.
   changes:
-    runs-on: ubuntu-24.04
+    runs-on: ubuntu-26.04
     outputs:
       rust: ${{ steps.f.outputs.rust }}
       linux: ${{ steps.f.outputs.linux }}
@@ -43,7 +43,7 @@ jobs:
   native:
     needs: changes
     if: needs.changes.outputs.rust == 'true'
-    runs-on: ubuntu-24.04
+    runs-on: ubuntu-26.04
     steps:
       - uses: actions/checkout@v4
       - name: Toolchain (from rust-toolchain.toml)
@@ -58,7 +58,7 @@ jobs:
   wasm:
     needs: changes
     if: needs.changes.outputs.rust == 'true'
-    runs-on: ubuntu-24.04
+    runs-on: ubuntu-26.04
     steps:
       - uses: actions/checkout@v4
       - name: Toolchain (from rust-toolchain.toml)
@@ -71,7 +71,7 @@ jobs:
   linux:
     needs: changes
     if: needs.changes.outputs.linux == 'true'
-    runs-on: ubuntu-24.04-arm
+    runs-on: ubuntu-26.04-arm
     env:
       VETRO_REQUIRE_GUEST_BINS: "1"
     steps:
@@ -108,7 +108,7 @@ jobs:
   boot:
     needs: changes
     if: needs.changes.outputs.boot == 'true' || needs.changes.outputs.web == 'true'
-    runs-on: ubuntu-24.04-arm
+    runs-on: ubuntu-26.04-arm
     env:
       VETRO_REQUIRE_GUEST_KERNEL: "1"
       VETRO_REQUIRE_SYSTEM_ORACLE: "1"
@@ -197,7 +197,7 @@ jobs:
   pages:
     needs: [changes, native, wasm, linux, boot]
     if: always() && !failure() && !cancelled() && needs.changes.outputs.site == 'true'
-    runs-on: ubuntu-24.04
+    runs-on: ubuntu-26.04
     steps:
       - uses: actions/checkout@v4
       - name: Toolchain (from rust-toolchain.toml)
@@ -237,7 +237,7 @@ jobs:
   deploy:
     if: always() && needs.pages.result == 'success' && github.event_name == 'push' && github.ref == 'refs/heads/main'
     needs: pages
-    runs-on: ubuntu-24.04
+    runs-on: ubuntu-26.04
     permissions:
       pages: write
       id-token: write
