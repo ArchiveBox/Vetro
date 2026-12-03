@@ -57,7 +57,7 @@ jobs:
       - uses: Swatinem/rust-cache@v2
       - uses: actions/setup-node@v4
         with:
-          node-version: 26
+          node-version: 26.14.0
       - run: cargo build --release --target wasm32-unknown-unknown -p vetro-wasm
       - name: Test APK (Android SDK of the runner)
         run: |
@@ -121,7 +121,7 @@ jobs:
       - uses: Swatinem/rust-cache@v2
       - uses: actions/setup-node@v4
         with:
-          node-version: 26
+          node-version: 26.14.0
       - run: cargo build --release --target wasm32-unknown-unknown -p vetro-wasm
       # The Node gateway's only dependency (ws, pinned in relay/package-lock.json).
       - run: npm ci --prefix relay --omit=dev --ignore-scripts --no-audit --no-fund
@@ -179,7 +179,7 @@ jobs:
       - uses: Swatinem/rust-cache@v2
       - uses: actions/setup-node@v4
         with:
-          node-version: 26
+          node-version: 26.14.0
       - run: cargo build --release --target wasm32-unknown-unknown -p vetro-wasm
       - name: Prebuilt snapshot for this vetro-wasm
         run: node tools/aosp/prebuilt-key.mjs --require
@@ -224,7 +224,7 @@ jobs:
       - uses: Swatinem/rust-cache@v2
       - uses: actions/setup-node@v4
         with:
-          node-version: 26
+          node-version: 26.14.0
       - run: cargo build --release --target wasm32-unknown-unknown -p vetro-wasm
       - name: Test APK (Android SDK of the runner)
         run: |

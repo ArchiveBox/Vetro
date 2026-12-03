@@ -169,7 +169,7 @@ jobs:
       # than the native interpreter measured here (M4 threshold, ADR 0012).
       - uses: actions/setup-node@v4
         with:
-          node-version: 26
+          node-version: 26.14.0
       - name: Boot in WebAssembly (Node), with the JIT, and timings
         run: |
           set -o pipefail
@@ -210,7 +210,7 @@ jobs:
           fail-on-cache-miss: true
       - uses: actions/setup-node@v4
         with:
-          node-version: 26
+          node-version: 26.14.0
       - name: Site
         run: |
           set -o pipefail
