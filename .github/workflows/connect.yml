@@ -50,10 +50,6 @@ jobs:
       run:
         shell: bash
     steps:
-      - name: Set up Node.js 26
-        uses: actions/setup-node@49933ea5288caeca8642d1e84afbd3f7d6820020 # v4
-        with:
-          node-version: '26'
       - uses: actions/checkout@v4
       - uses: actions/setup-python@v5
         with:
@@ -142,10 +138,6 @@ jobs:
     permissions:
       contents: write
     steps:
-      - name: Set up Node.js 26
-        uses: actions/setup-node@49933ea5288caeca8642d1e84afbd3f7d6820020 # v4
-        with:
-          node-version: '26'
       - uses: actions/checkout@v4
       - name: The tag is the program's version
         run: |

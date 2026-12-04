@@ -29,10 +29,6 @@ jobs:
       web: ${{ steps.f.outputs.web }}
       site: ${{ steps.f.outputs.site }}
     steps:
-      - name: Set up Node.js 26
-        uses: actions/setup-node@49933ea5288caeca8642d1e84afbd3f7d6820020 # v4
-        with:
-          node-version: '26'
       - uses: actions/checkout@v4
         with:
           fetch-depth: 0
@@ -49,10 +45,6 @@ jobs:
     if: needs.changes.outputs.rust == 'true'
     runs-on: ubuntu-26.04
     steps:
-      - name: Set up Node.js 26
-        uses: actions/setup-node@49933ea5288caeca8642d1e84afbd3f7d6820020 # v4
-        with:
-          node-version: '26'
       - uses: actions/checkout@v4
       - name: Toolchain (from rust-toolchain.toml)
         run: rustup show active-toolchain || rustup toolchain install
@@ -68,10 +60,6 @@ jobs:
     if: needs.changes.outputs.rust == 'true'
     runs-on: ubuntu-26.04
     steps:
-      - name: Set up Node.js 26
-        uses: actions/setup-node@49933ea5288caeca8642d1e84afbd3f7d6820020 # v4
-        with:
-          node-version: '26'
       - uses: actions/checkout@v4
       - name: Toolchain (from rust-toolchain.toml)
         run: rustup show active-toolchain || rustup toolchain install
@@ -87,10 +75,6 @@ jobs:
     env:
       VETRO_REQUIRE_GUEST_BINS: "1"
     steps:
-      - name: Set up Node.js 26
-        uses: actions/setup-node@49933ea5288caeca8642d1e84afbd3f7d6820020 # v4
-        with:
-          node-version: '26'
       - uses: actions/checkout@v4
       - name: Toolchain (from rust-toolchain.toml)
         run: rustup show active-toolchain || rustup toolchain install
@@ -134,10 +118,6 @@ jobs:
       # (tests/boot/tests/analysis.rs, tools/analysis/check.sh, ADR 0016).
       VETRO_REQUIRE_ANALYSIS_TOOLS: "1"
     steps:
-      - name: Set up Node.js 26
-        uses: actions/setup-node@v4
-        with:
-          node-version: '26'
       - uses: actions/checkout@v4
       - name: Toolchain (from rust-toolchain.toml)
         run: rustup show active-toolchain || rustup toolchain install
@@ -216,10 +196,6 @@ jobs:
     if: always() && !failure() && !cancelled() && needs.changes.outputs.site == 'true'
     runs-on: ubuntu-26.04
     steps:
-      - name: Set up Node.js 26
-        uses: actions/setup-node@v4
-        with:
-          node-version: '26'
       - uses: actions/checkout@v4
       - name: Toolchain (from rust-toolchain.toml)
         run: rustup show active-toolchain || rustup toolchain install
@@ -266,10 +242,6 @@ jobs:
       group: pages
       cancel-in-progress: false
     steps:
-      - name: Set up Node.js 26
-        uses: actions/setup-node@49933ea5288caeca8642d1e84afbd3f7d6820020 # v4
-        with:
-          node-version: '26'
       - uses: actions/configure-pages@v5
         with:
           enablement: true
