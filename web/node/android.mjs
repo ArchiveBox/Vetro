@@ -23,10 +23,11 @@ export const PHASES = [
   ['home', 'home screen (launcher)', null],
 ];
 
-const R2_AOSP = 'https://pub-06e88fdd7f374fffb06844d60083f2ae.r2.dev/aosp';
+// ArchiveBox retains the original f08b79e image after the upstream URL retired.
+const AOSP_IMAGE_BASE = 'https://status.archivebox.io/vetro/aosp';
 
 /**
- * The versions of Vetro's AOSP image the app offers, on R2 (ADR 0022, 0028,
+ * The versions of Vetro's AOSP image the app offers (ADR 0022, 0028,
  * 0030), newest first: the first is the default. `…-f08b79e` (ADR 0043) is
  * the slim image (no telephony, printing, backup, cameras, biometrics, demo
  * apps or unused HALs) on top of `…-8b519e5`'s idle guest (ADR 0040). The
@@ -35,7 +36,7 @@ const R2_AOSP = 'https://pub-06e88fdd7f374fffb06844d60083f2ae.r2.dev/aosp';
  */
 export const ANDROID_VERSIONS = [
   { version: 'android-15.0.0_r36-BP1A.250505.005.D1-f08b79e', label: 'AOSP 15, image f08b79e (default: slim)' },
-].map((v) => ({ ...v, manifest: `${R2_AOSP}/${v.version}/manifest.json` }));
+].map((v) => ({ ...v, manifest: `${AOSP_IMAGE_BASE}/${v.version}/manifest.json` }));
 
 /** The version of Vetro's AOSP image the app uses by default. */
 export const DEFAULT_MANIFEST = ANDROID_VERSIONS[0].manifest;

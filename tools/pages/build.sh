@@ -14,6 +14,7 @@
 #                              starts the phone at once), what Vetro is, links
 #                              to docs/, the source, Vetro Connect and support
 #   app/, node/                web/app and web/node (the app imports ../node/)
+#   relay/src/                 shared browser relay modules, inside the Pages base path
 #   docs/                      the user guide, docs/user/*.md as HTML
 #                              (tools/pages/markdown.mjs), with its images
 #   app/android-prebuilt.json  the prebuilt Android snapshot for this
@@ -68,6 +69,11 @@ rm -rf "$out"
 mkdir -p "$out"/{wasm,guest,sources}
 cp -R "$root/web/app" "$out/app"
 cp -R "$root/web/node" "$out/node"
+# Preserve the shared relay implementation. Its checkout-relative imports
+# otherwise escape the published /Vetro/ base path instead of reaching the artifact.
+mkdir -p "$out/relay/src"
+cp "$root/relay/src/"{protocol,dns}.mjs "$out/relay/src/"
+sed 's|\.\./\.\./relay/src/|../relay/src/|g' "$root/web/node/local-relay.mjs" > "$out/node/local-relay.mjs"
 cp "$root/target/wasm32-unknown-unknown/release/vetro_wasm.wasm" "$out/wasm/"
 cp "$root/target/wasm32-unknown-unknown/release/vetro_wasm_threads.wasm" "$out/wasm/"
 cp "$guest/Image" "$guest/initramfs.cpio.gz" "$out/guest/"

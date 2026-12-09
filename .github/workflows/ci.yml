@@ -215,7 +215,7 @@ jobs:
           node tests/web/pages.mjs 2>&1 | tee pages-test.log
         env:
           VETRO_REQUIRE_BROWSER: "1"
-          # R2's CORS allows http://127.0.0.1:8080: the default page reaches the phone's download.
+          # Exercise the default Android download from the browser, cross-origin.
           VETRO_WEB_PORT: "8080"
       - if: failure()
         run: |
@@ -229,7 +229,8 @@ jobs:
           path: target/pages
 
   deploy:
-    if: always() && needs.pages.result == 'success' && github.event_name == 'push' && github.ref == 'refs/heads/main'
+    # The ArchiveBox fork verifies and uploads the artifact without creating a public Pages site.
+    if: always() && needs.pages.result == 'success' && github.event_name == 'push' && github.ref == 'refs/heads/main' && github.repository == '1vcian/Vetro'
     needs: pages
     runs-on: ubuntu-26.04
     permissions:
